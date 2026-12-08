@@ -22,6 +22,12 @@
  */
 
 /*
+ * ===========================================================================
+ * (c) Copyright IBM Corp. 2026, 2026 All Rights Reserved
+ * ===========================================================================
+ */
+
+/*
  * @test
  * @bug 8087315 8010319
  * @summary Get old method's stack trace elements after GC
@@ -35,6 +41,7 @@
  * @run main/othervm -javaagent:redefineagent.jar RedefineRunningMethodsWithBacktrace virtual
  */
 
+import java.util.Arrays;
 import java.util.concurrent.ThreadFactory;
 
 import static jdk.test.lib.Asserts.*;
@@ -128,8 +135,11 @@ public class RedefineRunningMethodsWithBacktrace {
                source.equals("RedefineRunningMethodsWithBacktrace_B.java");
     }
 
-    static final int firstLineNumber = 80;
+    static final int firstLineNumber = 87;
     static final int cleanedupLineNumber = -1;
+    // Line of the throw in the first redefinition (newB). OpenJ9 resolves it
+    // from the replaced class, whereas HotSpot returns cleanedupLineNumber.
+    static final int secondLineNumber = 15;
     static final int rerunLineNumber = 13;
 
     private static boolean matchLineNumber(int lineNumber) {
@@ -139,7 +149,7 @@ public class RedefineRunningMethodsWithBacktrace {
         return lineNumber == firstLineNumber || lineNumber == cleanedupLineNumber || lineNumber == rerunLineNumber;
     }
 
-    private static void touchRedefinedMethodInBacktrace(Throwable throwable) {
+    private static void touchRedefinedMethodInBacktrace(Throwable throwable, int... expectedLineNumbers) {
         System.out.println("touchRedefinedMethodInBacktrace: ");
         throwable.printStackTrace();  // this actually crashes with the bug in
                                       // java_lang_StackTraceElement::create()
@@ -154,8 +164,9 @@ public class RedefineRunningMethodsWithBacktrace {
               "\nTest failed: trace[0].getMethodName() returned " + frame.getMethodName());
         assertTrue(matchSource(frame.getFileName()),
               "\nTest failed: trace[0].getFileName() returned " + frame.getFileName());
-        assertTrue(matchLineNumber(frame.getLineNumber()),
-              "\nTest failed: trace[0].getLineNumber() returned " + frame.getLineNumber());
+        int lineNumber = frame.getLineNumber();
+        assertTrue(Arrays.stream(expectedLineNumbers).anyMatch(n -> n == lineNumber),
+              "\nTest failed: trace[0].getLineNumber() returned " + lineNumber);
 
         frame = stackTrace[1];
         assertEquals(frame.getClassName(), "RedefineRunningMethodsWithBacktrace",
@@ -219,9 +230,9 @@ public class RedefineRunningMethodsWithBacktrace {
             System.gc();
         }
 
-        touchRedefinedMethodInBacktrace(t1);
-        touchRedefinedMethodInBacktrace(t2);
-        touchRedefinedMethodInBacktrace(t3);
+        touchRedefinedMethodInBacktrace(t1, firstLineNumber);
+        touchRedefinedMethodInBacktrace(t2, secondLineNumber, cleanedupLineNumber);
+        touchRedefinedMethodInBacktrace(t3, rerunLineNumber);
 
         // purge should clean everything up.
         RedefineRunningMethodsWithBacktrace_B.stop = true;
