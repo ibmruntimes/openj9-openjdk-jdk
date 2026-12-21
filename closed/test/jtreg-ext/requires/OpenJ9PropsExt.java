@@ -91,6 +91,7 @@ public class OpenJ9PropsExt implements Callable<Map<String, String>> {
         map.put("vm.openj9", "true");
         map.put("vm.opt.final.ClassUnloading", "true");
         map.put("vm.opt.final.ZGenerational", "false");
+        map.put("vm.ubsan", "false");
         return map.map;
     }
 
